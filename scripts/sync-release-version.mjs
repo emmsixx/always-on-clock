@@ -25,18 +25,29 @@ const writeJsonVersion = (relativePath) => {
 writeJsonVersion('package.json');
 writeJsonVersion('src-tauri/tauri.conf.json');
 
-const writeRustVersion = (directory, filename, pattern) => {
-  const filePath = path.join(root, directory, filename);
-  const source = fs.readFileSync(filePath, 'utf8');
-  if (!pattern.test(source)) {
-    throw new Error(`Could not find the package version in ${directory}/${filename}`);
-  }
-  fs.writeFileSync(filePath, source.replace(pattern, (_, prefix, suffix) => prefix + version + suffix));
-};
-
-for (const directory of ['src-tauri', 'windows']) {
-  writeRustVersion(directory, 'Cargo.toml', /^(version = ")[^"\r\n]+("\r?\n)/m);
-  writeRustVersion(directory, 'Cargo.lock', /(name = "always-on-clock"\r?\nversion = ")[^"\r\n]+("\r?\n)/);
+const cargoTomlPath = path.join(root, 'src-tauri/Cargo.toml');
+const cargoToml = fs.readFileSync(cargoTomlPath, 'utf8');
+const cargoTomlVersionPattern = /^(version = ")[^"\r\n]+("\r?\n)/m;
+if (!cargoTomlVersionPattern.test(cargoToml)) {
+  throw new Error('Could not find the package version in src-tauri/Cargo.toml');
 }
+const updatedCargoToml = cargoToml.replace(
+  cargoTomlVersionPattern,
+  `$1${version}$2`,
+);
+fs.writeFileSync(cargoTomlPath, updatedCargoToml);
+
+const cargoLockPath = path.join(root, 'src-tauri/Cargo.lock');
+const cargoLock = fs.readFileSync(cargoLockPath, 'utf8');
+const cargoLockVersionPattern =
+  /(name = "always-on-clock"\r?\nversion = ")[^"\r\n]+("\r?\n)/;
+if (!cargoLockVersionPattern.test(cargoLock)) {
+  throw new Error('Could not find the package version in src-tauri/Cargo.lock');
+}
+const updatedCargoLock = cargoLock.replace(
+  cargoLockVersionPattern,
+  `$1${version}$2`,
+);
+fs.writeFileSync(cargoLockPath, updatedCargoLock);
 
 console.log(`Synchronized release version: ${version}`);

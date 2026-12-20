@@ -39,7 +39,15 @@ cargo run --locked --release
 
 The standalone executable is `windows\target\release\always-on-clock.exe`. Run `cargo test --locked` from `windows` to check time formatting, saved settings, placement, DirectWrite rendering and the native overlay. If GPUI cannot find the shader compiler, set `GPUI_FXC_PATH` to the full path of the SDK's x64 `fxc.exe`.
 
-The Windows app runs without Node.js or WebView2. CI uses the Tauri CLI to package the Rust executable as MSI and NSIS installers with the existing app identity. See the [Windows build steps](.github/actions/windows/action.yml).
+Windows builds and runs without Node.js, pnpm or WebView2. The native Tauri CLI only packages the compiled GPUI executable. To create MSI and NSIS installers, run these commands from `windows` in PowerShell.
+
+```powershell
+cargo install tauri-cli --version 2.9.6 --locked  # One-time setup
+cargo build --release --locked
+cargo tauri bundle --ci
+```
+
+Find both installers in `windows\target\release\bundle`. The executable and installers share the version in `windows/Cargo.toml`. For tagged releases, the [Windows workflow](.github/workflows/windows.yml) sets this version from the tag.
 
 ### macOS and Linux development
 

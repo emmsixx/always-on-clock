@@ -7,11 +7,14 @@ on:
     branches: [main]
 
 jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+
   build:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-22.04, macos-latest, windows-latest]
+        platform: [ubuntu-22.04, macos-latest]
 
     runs-on: ${{ matrix.platform }}
 
@@ -56,32 +59,15 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: ${{ runner.os == 'Windows' && './windows -> target' || './src-tauri -> target' }}
-
-      - name: Build Windows app
-        if: runner.os == 'Windows'
-        uses: ./.github/actions/windows
+          workspaces: './src-tauri -> target'
 
       - name: TypeScript check
-        if: runner.os != 'Windows'
         run: pnpm exec tsc --noEmit
 
       - name: Build Tauri app
-        if: runner.os != 'Windows'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NO_STRIP: ${{ matrix.platform == 'ubuntu-22.04' && 'true' || '' }}
         with:
           args: --verbose
-
-      - name: Upload Windows installers
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-gpui
-          path: |
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/release/bundle/nsis/*-setup.exe
-          if-no-files-found: error
-          retention-days: 7

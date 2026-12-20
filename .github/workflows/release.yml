@@ -6,6 +6,11 @@ on:
       - 'v*'
 
 jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+    with:
+      release-tag: ${{ github.ref_name }}
+
   build:
     permissions:
       contents: read
@@ -26,10 +31,6 @@ jobs:
             args: '--target x86_64-apple-darwin'
             artifact: macos-x64
             bundle-path: src-tauri/target/x86_64-apple-darwin/release/bundle/
-          - platform: windows-latest
-            args: ''
-            artifact: windows
-            bundle-path: src-tauri/target/release/bundle/
 
     runs-on: ${{ matrix.platform }}
 
@@ -88,14 +89,9 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: ${{ runner.os == 'Windows' && './windows -> target' || './src-tauri -> target' }}
-
-      - name: Build Windows app
-        if: runner.os == 'Windows'
-        uses: ./.github/actions/windows
+          workspaces: './src-tauri -> target'
 
       - name: Build application
-        if: runner.os != 'Windows'
         uses: tauri-apps/tauri-action@v0
         env:
           NO_STRIP: ${{ matrix.platform == 'ubuntu-22.04' && 'true' || '' }}
@@ -111,7 +107,7 @@ jobs:
           retention-days: 14
 
   release:
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
