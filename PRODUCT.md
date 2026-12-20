@@ -4,7 +4,7 @@
 
 ## Platform
 
-web
+Desktop. Windows uses GPUI and Win32. macOS and Linux use Tauri.
 
 ## Users
 
@@ -16,14 +16,14 @@ Always On Clock puts a configurable time readout on top of every other window. S
 
 ## Positioning
 
-A clock that becomes part of the desktop rather than an app on it. Pinned, the window is always-on-top *and* click-through, so it floats over fullscreen content without stealing input — a combination most desktop clock widgets do not offer. It is a single-purpose Tauri binary, not a widget host or dashboard.
+A clock that becomes part of the desktop rather than an app on it. Pinned, the window is always-on-top *and* click-through, so it floats over fullscreen content without stealing input — a combination most desktop clock widgets do not offer. The app has a single purpose and keeps its controls out of the way while pinned.
 
 ## Operating Context
 
-- Two windows: `main` (undecorated, transparent, no shadow, 300×500 default, position and size persisted) and `settings` (undecorated, opened beside the main window).
+- An interactive clock and an adjacent settings window share the same readout. Position and size persist. The Windows clock starts compact and grows to fit the chosen display.
 - Pinned state turns on always-on-top, disables resizing, ignores cursor events, and reveals a system-tray menu (Show Window / Settings / Unpin / Quit). Unpinned, the window shows its own chrome for dragging, pinning, and opening settings.
 - A global shortcut (default `Ctrl/⌘+Shift+C`) toggles visibility from anywhere.
-- Settings persist through `@tauri-apps/plugin-store` (`settings.json`) and sync live between the two windows via a `settings-updated` event plus store change listeners. There is no save button; every change is written immediately.
+- Both versions use `settings.json`. Windows shares live settings in memory, batches writes during edits and flushes on close. Tauri synchronizes through the store plugin and `settings-updated` events.
 - The clock is judged against arbitrary desktop backgrounds — bright wallpapers and dark fullscreen video alike — so text color, text opacity, and background opacity are legibility controls, not decoration.
 
 ## Capabilities and Constraints
@@ -31,7 +31,8 @@ A clock that becomes part of the desktop rather than an app on it. Pinned, the w
 Confirmed settings surface: time format (12h/24h), seconds toggle, date display (hidden/short/long/full), font size (small/medium/large/xlarge), theme preset (Dark/Light/Neon/Minimal/Custom), custom text and background colors, background opacity, text opacity, global shortcut, launch on startup. Window position and size are persisted state, not user-facing settings.
 
 Constraints:
-- React 19 + TypeScript + Vite + Tailwind v4; Tauri 2 with the store, autostart, global-shortcut, positioner, and opener plugins. Icons come from `lucide-react`.
+- Windows uses GPUI, DirectWrite and a click-through Win32 layered window. Pinning or hiding with Settings closed releases the GPU session. The tray remains available while pinned or hidden.
+- macOS and Linux use React 19, TypeScript, Vite, Tailwind v4 and Tauri 2. Both implementations use Lucide icons.
 - Each Tauri window has its own capability allowlist; the `settings` window only gets what `src-tauri/capabilities/settings.json` grants.
 - The main window is transparent with `shadow: false`, so anything drawn there composites directly over the user's desktop.
 - Persisted setting keys are a stored contract (`settings.<name>`, plus a legacy `settings` blob); renaming or removing one breaks existing installs.

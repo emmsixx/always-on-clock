@@ -1,0 +1,39 @@
+name: Windows GPUI
+description: Test and package the native Windows executable using the existing installer identity.
+runs:
+  using: composite
+  steps:
+    - name: Select the Windows SDK shader compiler
+      shell: pwsh
+      run: |
+        $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\fxc.exe" |
+          Sort-Object FullName -Descending | Select-Object -First 1
+        if (!$fxc) { throw "Install the Windows SDK with fxc.exe" }
+        "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+
+    - name: Check Rust formatting and lints
+      shell: pwsh
+      working-directory: windows
+      run: |
+        rustup component add rustfmt clippy
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        cargo fmt --check
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        cargo clippy --locked --all-targets -- -D warnings
+
+    - name: Test clock and native Windows integration
+      shell: pwsh
+      working-directory: windows
+      run: cargo test --locked -- --nocapture
+
+    - name: Build optimized GPUI executable
+      shell: pwsh
+      working-directory: windows
+      run: cargo build --release --locked
+
+    - name: Package MSI and NSIS installers
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Force src-tauri/target/release | Out-Null
+        Copy-Item windows/target/release/always-on-clock.exe src-tauri/target/release/
+        pnpm exec tauri bundle --ci --config windows/installer.json

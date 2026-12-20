@@ -1,0 +1,37 @@
+[package]
+name = "always-on-clock"
+version = "1.0.1"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Always On Clock for Windows"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+async-channel = "2"
+gpui = { version = "0.3.0", default-features = false }
+gpui_platform_windows = { version = "0.3.0", default-features = false, features = ["d3d11"] }
+raw-window-handle = "0.6"
+image = { version = "0.25", default-features = false }
+tiny-skia = { version = "0.12", default-features = false, features = ["std"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader",
+    "Win32_System_Threading", "Win32_Security", "Win32_System_Registry", "Win32_System_SystemInformation",
+    "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+
+[profile.dev]
+debug = 0
