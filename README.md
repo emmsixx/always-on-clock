@@ -1,13 +1,13 @@
 # Always On Clock
 
-A lightweight, customizable desktop clock overlay built with Tauri, React, and TypeScript. The clock stays always-on-top and can be pinned as a transparent overlay that's click-through, perfect for keeping track of time while working.
+Pin a customizable clock above your work. Clicks pass through the pinned clock to the window underneath. Windows uses Rust, GPUI and Win32. The macOS and Linux apps use Tauri and React.
 
 > This started as a quick prototype I made a while back. Finally got around to finishing it up and adding all the features I originally wanted. It's not perfect, but figured I'd open source it in case anyone else finds it useful.
 
 ## Features
 
 - **Always-on-Top Mode** - Pin the clock to stay above other windows
-- **Minimal Resources Used** - ~5MB idle, <1% cpu usage
+- **Low-power Windows overlay** - Updates at the next minute or second and stops the clock timer when both the clock and its preview are hidden
 - **Transparent Overlay** - Click-through when pinned, allowing interaction with windows behind
 - **Time Format Options** - Switch between 12-hour and 24-hour formats
 - **Seconds Display** - Toggle seconds visibility
@@ -24,13 +24,38 @@ A lightweight, customizable desktop clock overlay built with Tauri, React, and T
 
 ## Installation
 
-### Prerequisites
+Download the Windows x64 setup executable or MSI installer from [Releases](https://github.com/emmsixx/always-on-clock/releases).
+
+Automated builds and releases for macOS and Linux are paused. You can still [build from source](#macos-and-linux-development).
+
+### Windows development
+
+For the x64 Windows 10/11 app, install [Rust stable](https://rustup.rs/) with the MSVC toolchain and the Visual Studio **Desktop development with C++** workload, including a Windows SDK with `fxc.exe`. GPUI uses Direct3D 11 for the interactive windows.
+
+From the repository root in PowerShell, run
+
+```powershell
+cd windows
+cargo run --locked --release
+```
+
+The standalone executable is `windows\target\release\always-on-clock.exe`. Run `cargo test --locked` from `windows` to check time formatting, saved settings, placement, DirectWrite rendering and the native overlay. If GPUI cannot find the shader compiler, set `GPUI_FXC_PATH` to the full path of the SDK's x64 `fxc.exe`.
+
+Windows builds and runs without Node.js, pnpm or WebView2. The native Tauri CLI only packages the compiled GPUI executable. To create MSI and NSIS installers, run these commands from `windows` in PowerShell.
+
+```powershell
+cargo install tauri-cli --version 2.9.6 --locked  # One-time setup
+cargo build --release --locked
+cargo tauri bundle --ci
+```
+
+Find both installers in `windows\target\release\bundle`. The executable and installers share the version in `windows/Cargo.toml`. For tagged releases, the [Windows workflow](.github/workflows/windows.yml) sets this version from the tag.
+
+### macOS and Linux development
 
 - [Node.js](https://nodejs.org/) (v18 or later)
 - [pnpm](https://pnpm.io/) package manager
 - [Rust](https://rustup.rs/) (latest stable)
-
-### Build from Source
 
 1. Clone the repository:
    ```bash
@@ -55,17 +80,14 @@ A lightweight, customizable desktop clock overlay built with Tauri, React, and T
 
 ## Usage
 
-- **Pin/Unpin** - Click the pin icon in the title bar to toggle always-on-top mode
-- **Settings** - Click the gear icon to open the dedicated settings window beside the clock
-- **Drag** - Click and drag the title bar to move the window (when unpinned)
-- **Resize** - Drag window edges to resize (when unpinned)
-- **System Tray** - When pinned, right-click the tray icon for quick actions
+- Drag the clock or its title bar to move it. Drag the edges to resize it.
+- Open the gear for a live preview of formatting, colors, opacity and size.
+- Choose **Pin** to hide the controls and let clicks pass through. Use the tray icon to open Settings, unpin or quit.
+- Press `Ctrl+Shift+C` to show or hide the clock. Change the shortcut in **Behavior**.
 
-## Tech Stack
+On Windows, the pinned state and position survive a restart. The app reads existing preferences from `%APPDATA%\com.emmsixx.always-on-clock\settings.json`. Changes appear immediately and are saved after a short pause. The tray icon remains available when the clock is hidden.
 
-- **Frontend**: React 19, TypeScript, Tailwind CSS
-- **Backend**: Tauri 2, Rust
-- **Icons**: Lucide React
+The Windows overlay uses a topmost layered window. With the settings window closed, pinning releases GPUI's graphics session and redraws the clock from cached text and background pixels. Like other desktop windows, the overlay may be covered by exclusive fullscreen games or another topmost window.
 
 ## License
 

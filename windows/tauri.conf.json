@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Always On Clock",
+  "identifier": "com.emmsixx.always-on-clock",
+  "bundle": {
+    "active": true,
+    "targets": ["msi", "nsis"],
+    "icon": ["../src-tauri/icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "skip" }
+    },
+    "resources": {
+      "icons/LICENSE": "licenses/lucide.txt"
+    }
+  }
+}

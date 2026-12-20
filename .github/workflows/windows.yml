@@ -1,0 +1,106 @@
+name: Windows
+
+on:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+
+    steps:
+      - name: Check out the Windows crate and shared icon
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /windows/
+            /src-tauri/icons/icon.ico
+
+      - name: Prepare the native build environment
+        run: |
+          # Catch accidental dependencies on the hosted runner's preinstalled Node.js.
+          $paths = $env:PATH -split ';' | Where-Object { $_ -and !(Test-Path -LiteralPath "$_/node.exe") }
+          "PATH=$($paths -join ';')" >> $env:GITHUB_ENV
+
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\fxc.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$fxc) { throw "Install the Windows SDK with fxc.exe" }
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+
+      - name: Set the Windows release version
+        if: inputs.release-tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        run: |
+          $version = $env:RELEASE_TAG -creplace '^v', ''
+          if ([semver]::Parse($version).ToString() -cne $version) {
+            throw "Expected a semantic version in $env:RELEASE_TAG"
+          }
+          $pattern = '(?m)(^name = "always-on-clock"\r?\nversion = ")[^"\r\n]+"'
+          foreach ($file in 'Cargo.toml', 'Cargo.lock') {
+            $source = Get-Content -Raw $file
+            if ([regex]::Matches($source, $pattern).Count -ne 1) {
+              throw "Expected one always-on-clock version in $file"
+            }
+            $updated = $source -creplace $pattern, { $_.Groups[1].Value + $version + '"' }
+            Set-Content $file -Value $updated -NoNewline -Encoding utf8
+          }
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './windows -> target'
+
+      - name: Check Rust formatting
+        run: cargo fmt --check
+
+      - name: Lint the Windows crate
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test clock and native Windows integration
+        run: cargo test --locked -- --nocapture
+
+      - name: Build optimized GPUI executable
+        run: cargo build --release --locked
+
+      - name: Package MSI and NSIS with the native Tauri CLI
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'cargo-tauri.zip'
+          $tools = Join-Path $env:RUNNER_TEMP 'cargo-tauri'
+          Invoke-WebRequest -Uri 'https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.9.6/cargo-tauri-x86_64-pc-windows-msvc.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '948787119b5b8bc5e1e9bd9f5452c3853888c7eac7009012b71aa39a3192c13b') {
+            throw 'Unexpected cargo-tauri archive checksum'
+          }
+          Expand-Archive $zip -DestinationPath $tools
+          & "$tools/cargo-tauri.exe" bundle --ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($pattern in 'msi/*.msi', 'nsis/*-setup.exe') {
+            if (!(Test-Path "target/release/bundle/$pattern")) { throw "Missing $pattern" }
+          }
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.release-tag && 'bundles-windows' || 'windows-gpui' }}
+          path: |
+            windows/target/release/bundle/msi/*.msi
+            windows/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: ${{ inputs.release-tag && 14 || 7 }}
