@@ -26,7 +26,7 @@ Pin a customizable clock above your work. Clicks pass through the pinned clock t
 
 Download the Windows x64 setup executable or MSI installer from [Releases](https://github.com/emmsixx/always-on-clock/releases).
 
-New macOS and Linux releases are paused. You can still [build from source](#macos-and-linux-development).
+Automated builds and releases for macOS and Linux are paused. You can still [build from source](#macos-and-linux-development).
 
 ### Windows development
 
