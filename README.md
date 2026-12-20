@@ -24,7 +24,9 @@ Pin a customizable clock above your work. Clicks pass through the pinned clock t
 
 ## Installation
 
-Download the installer for your platform from [Releases](https://github.com/emmsixx/always-on-clock/releases).
+Download the Windows x64 setup executable or MSI installer from [Releases](https://github.com/emmsixx/always-on-clock/releases).
+
+New macOS and Linux releases are paused. You can still [build from source](#macos-and-linux-development).
 
 ### Windows development
 
